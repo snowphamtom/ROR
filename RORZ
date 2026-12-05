@@ -1,0 +1,289 @@
+# 001 - Yeti Bridge
+
+**Requirement:** Bridge that lists all repos for snowphamtom and builds a Starting Line index.
+
+**Origin:** Previous repo `Yeti-Bridge` — imported as first requirement in ROR. Nothing deleted. History preserved.
+
+**Status:** OPEN -> becomes SOLVED when SOLUTION.md added.
+
+**Acceptance:**
+- Lists public + private repos using BRIDGE_PAT when present
+- Builds bridge-manifest.json
+- Builds ROR.md
+- One key, one room, one index
+
+# 001 - Yeti Bridge — SOLUTION
+
+**Solution:** `bridge.py` in ROR root uses BRIDGE_PAT if present (full private+public, 5000/hr) else falls back to public.
+
+**Result:** `bridge-manifest.json` + `ROR.md` auto-built by Action `ror`.
+
+**Advantage gained:** BRIDGE_PAT is now ROR Key, not a burden.
+
+# 001 code
+
+Original Yeti-Bridge code lives here as reference. ROR bridge.py is the evolved version.
+
+# 002 - Snow Companion
+
+**Requirement:** Persistent companion that lives on PC, evolves, never replaced.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 003 - Van Helsing Game
+
+**Requirement:** Design Count Dracula, Van Helsing, sired vampires, castle already done.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 004 - Proof - Ferrari
+
+**Requirement:** Proof package for Ferrari, submission-ready.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 005 - Proof - Disney
+
+**Requirement:** Proof package for Disney, submission-ready.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 006 - Yeti Hive
+
+**Requirement:** Hive of swarms that cleans data, retrieves live data, runs continuously.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 007 - SBIR Submissions
+
+**Requirement:** Track all SBIR/STTR submissions, contacts, status, follow-ups.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 008 - SequesteredYeti.art
+
+**Requirement:** AR / camera hand-tracking experiences, portfolio.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 009 - Combinatrix / Animatrix
+
+**Requirement:** 7x48 grid, cells/slots, measured matrix system.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# 010 - Weapon Matrix Void
+
+**Requirement:** Invisible void weapon shell, internal matrix world, 360 rotation, no frame.
+
+**Status:** OPEN
+
+**Acceptance:**
+- [ ] Requirement clarified
+- [ ] Solution built
+- [ ] Verified in ROR run
+
+# NNN - <Name>
+
+**Requirement:** <What must be true when done?>
+
+**Why:** <Why this matters for advancement>
+
+**Acceptance:**
+- [ ] ...
+- [ ] ...
+
+**Status:** OPEN
+
+# NNN - <Name> — SOLUTION
+
+**Solution:** <How we solved it>
+
+**Files:** <Where code/docs live>
+
+**Verification:** <How we know it works>
+
+import os, json, urllib.request, urllib.error, pathlib, datetime, re
+
+TOKEN = os.environ.get("BRIDGE_PAT", "") or os.environ.get("GITHUB_TOKEN", "")
+HEADERS = {"Accept": "application/vnd.github+json", "User-Agent": "ROR"}
+if TOKEN:
+    HEADERS["Authorization"] = f"Bearer {TOKEN}"
+
+def api(url):
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read().decode())
+
+def safe_api(url):
+    try:
+        return api(url)
+    except Exception as e:
+        print(f"WARN api {url}: {e}")
+        return None
+
+# --- 1. REPOS: full view if BRIDGE_PAT present, public fallback ---
+repos = []
+mode = "PUBLIC ONLY"
+try:
+    data = api("https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner")
+    repos = data or []
+    mode = "FULL - private + public (BRIDGE_PAT active)" if TOKEN else "FULL - public (GITHUB_TOKEN)"
+except Exception as e:
+    print(f"user/repos failed: {e}, falling back to public list")
+    data = safe_api("https://api.github.com/users/snowphamtom/repos?per_page=100&sort=updated") or []
+    repos = data
+    mode = "PUBLIC ONLY - no key"
+
+items = []
+for repo in repos:
+    items.append({
+        "name": repo.get("name"), "full_name": repo.get("full_name"), "url": repo.get("html_url"),
+        "description": repo.get("description"), "updated": repo.get("updated_at"),
+        "language": repo.get("language"), "private": repo.get("private"),
+        "default_branch": repo.get("default_branch"),
+    })
+
+# --- 2. REQUIREMENTS: scan requirements/ ---
+root = pathlib.Path("requirements")
+reqs = []
+if root.exists():
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir() or folder.name.startswith("."):
+            continue
+        req_file = folder / "REQUIREMENT.md"
+        sol_file = folder / "SOLUTION.md"
+        req_text = req_file.read_text(encoding="utf-8", errors="ignore") if req_file.exists() else ""
+        # extract title from first # line
+        title = folder.name
+        m = re.search(r"^#\s+(.+)", req_text, re.M)
+        if m: title = m.group(1).strip()
+        reqs.append({
+            "id": folder.name, "title": title,
+            "has_requirement": req_file.exists(), "has_solution": sol_file.exists(),
+            "status": "SOLVED" if sol_file.exists() else "OPEN" if req_file.exists() else "EMPTY",
+            "files": sorted([p.name for p in folder.iterdir() if p.is_file()]),
+        })
+
+# --- 3. ADVANCEMENT: capability score ---
+solved = sum(1 for r in reqs if r["status"]=="SOLVED")
+open_n = sum(1 for r in reqs if r["status"]=="OPEN")
+manifest = {
+    "room": "ROR - Room of Requirements",
+    "mode": mode,
+    "generated_at": datetime.datetime.utcnow().isoformat()+"Z",
+    "total_repos": len(items),
+    "total_requirements": len(reqs),
+    "solved": solved, "open": open_n,
+    "advancement": {
+        "capability": "ROR can now auto-import repos, auto-index requirements, and auto-build the master index in one run.",
+        "next_levers": [
+            "Add requirements/XXX folders -> re-run -> ROR.md updates",
+            "Add SOLUTION.md to close a requirement",
+            "Use BRIDGE_PAT to include private repos",
+            "Link solutions/ for large binaries via Releases, not git",
+        ]
+    },
+    "repos": items, "requirements": reqs,
+}
+pathlib.Path("bridge-manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+lines = []
+lines += [f"# ROR — Room of Requirements", "", f"Mode: {mode}", f"Generated: {manifest['generated_at']}", f"Repos: {len(items)} | Requirements: {len(reqs)} | Solved: {solved} | Open: {open_n}", ""]
+lines += ["## How to use ROR", "", "1. Add a folder `requirements/NNN-name/` with `REQUIREMENT.md`", "2. Run Action `ror` -> `Run workflow`", "3. ROR.md + bridge-manifest.json rebuild automatically", "4. Add `SOLUTION.md` in same folder to mark SOLVED", "", "## Requirements", ""]
+for r in reqs:
+    lines.append(f"- [{r['status']}] **{r['id']}** — {r['title']}")
+lines += ["", "## Repos (full inventory via BRIDGE_PAT)", ""]
+for it in items:
+    lock = "🔒 PRIVATE" if it.get("private") else "🌐 PUBLIC"
+    lines.append(f"- {lock} [{it['full_name']}]({it['url']}) — {it.get('description') or ''} | {it.get('language') or ''} | updated {it.get('updated')}")
+lines += ["", "## Advancement Levers", "", "- One key (BRIDGE_PAT) = full visibility", "- One room (ROR) = one index, no hunting", "- One pattern (REQUIREMENT -> SOLUTION) = every idea becomes trackable", "- Next: templates + solutions/ for large assets via Releases"]
+pathlib.Path("ROR.md").write_text("\n".join(lines), encoding="utf-8")
+print(f"ROR built: {mode} | {len(items)} repos, {len(reqs)} requirements, {solved} solved")
+
+# ROR — Room of Requirements
+
+One room. Every requirement lives here. Every solution comes out of here.
+
+**Run:** Actions -> `ror` -> Run workflow
+
+**Add:** `requirements/NNN-name/REQUIREMENT.md`
+
+**Close:** Add `SOLUTION.md` in same folder.
+
+**Key:** BRIDGE_PAT already in repo secrets = ROR Key. Gives private + public, 5000/hr. No new secrets needed.
+
+**Outputs:** `ROR.md` + `bridge-manifest.json`
+
+# ROR — Room of Requirements
+
+Initial pack. Run Action `ror` to rebuild with live repo inventory.
+
+name: ror
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "requirements/**"
+      - "bridge.py"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build ROR
+        env:
+          BRIDGE_PAT: ${{ secrets.BRIDGE_PAT }}
+        run: python bridge.py
+      - name: Upload ROR
+        uses: actions/upload-artifact@v4
+        with:
+          name: ror
+          path: |
+            bridge-manifest.json
+            ROR.md
